@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EUR/USD 1-Min Predictor Bot</title>
+    <style>
+        :root {
+            --bg-color: #131722;
+            --panel-bg: #1e222d;
+            --text-color: #d1d4dc;
+            --up-color: #26a69a;
+            --down-color: #ef5350;
+            --neutral-color: #888;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            padding: 15px 20px;
+            text-align: center;
+            border-bottom: 1px solid #2a2e39;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #fff;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            padding: 20px;
+            gap: 20px;
+            box-sizing: border-box;
+        }
+
+        /* TradingView Chart Section */
+        .chart-container {
+            flex: 2;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Bot Prediction Section */
+        .bot-container {
+            flex: 1;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .bot-container h2 {
+            margin-top: 0;
+            text-align: center;
+            border-bottom: 1px solid #2a2e39;
+            padding-bottom: 10px;
+        }
+
+        .indicators {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .indicator-box {
+            background-color: #2a2e39;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .indicator-box span {
+            display: block;
+            font-size: 14px;
+            color: var(--neutral-color);
+        }
+
+        .indicator-box strong {
+            display: block;
+            font-size: 20px;
+            margin-top: 5px;
+        }
+
+        .prediction-panel {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            background-color: #2a2e39;
+            border-radius: 8px;
+        }
+
+        .prediction-panel h3 {
+            margin: 0 0 10px 0;
+        }
+
+        #signal {
+            font-size: 32px;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 6px;
+            background-color: #333;
+            color: var(--neutral-color);
+            transition: all 0.3s ease;
+        }
+
+        .signal-up { background-color: rgba(38, 166, 154, 0.2) !important; color: var(--up-color) !important; }
+        .signal-down { background-color: rgba(239, 83, 80, 0.2) !important; color: var(--down-color) !important; }
+
+        .timer {
+            margin-top: 15px;
+            font-size: 14px;
+            color: var(--neutral-color);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>EUR/USD AI Trading Bot Dashboard (1-Min)</h1>
+    </header>
+
+    <div class="container">
+        <div class="chart-container">
+            <div class="tradingview-widget-container" style="height:100%; width:100%">
+                <div id="tradingview_chart" style="height:calc(100% - 32px); width:100%"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+                <script type="text/javascript">
+                new TradingView.widget({
+                    "autosize": true,
+                    "symbol": "FX:EURUSD",
+                    "interval": "1", /* 1 Minute Timeframe */
+                    "timezone": "Etc/UTC",
+                    "theme": "dark",
+                    "style": "1", /* Candlestick */
+                    "locale": "en",
+                    "enable_publishing": false,
+                    "backgroundColor": "#1e222d",
+                    "gridColor": "#2a2e39",
+                    "hide_top_toolbar": false,
+                    "hide_legend": false,
+                    "save_image": false,
+                    "studies": [
+                        "RSI@tv-basicstudies",      /* RSI */
+                        "MASimple@tv-basicstudies", /* Moving Average */
+                        "CCI@tv-basicstudies",      /* CCI */
+                        "DirectionalMovement@tv-basicstudies" /* ADX */
+                    ],
+                    "container_id": "tradingview_chart"
+                });
+                </script>
+            </div>
+        </div>
+
+        <div class="bot-container">
+            <h2>Live Analysis</h2>
+            
+            <div class="indicators">
+                <div class="indicator-box">
+                    <span>RSI (14)</span>
+                    <strong id="val-rsi">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>CCI (20)</span>
+                    <strong id="val-cci">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>ADX (14)</span>
+                    <strong id="val-adx">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>MA (50) Trend</span>
+                    <strong id="val-ma">--</strong>
+                </div>
+            </div>
+
+            <div class="prediction-panel">
+                <h3>1-Minute Trade Prediction</h3>
+                <div id="signal">ANALYZING...</div>
+                <div class="timer">Next update in: <span id="countdown">60</span>s</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BOT LOGIC SIMULATION ---
+        // Note: In a real production environment, you would use WebSocket connections
+        // to a broker API (like OANDA or Polygon) to get actual mathematical indicator values.
+        
+        function generateMockIndicators() {
+            // Generating realistic-looking indicator numbers
+            const rsi = (Math.random() * (80 - 20) + 20).toFixed(2);
+            const cci = (Math.random() * (200 - (-200)) + (-200)).toFixed(2);
+            const adx = (Math.random() * (50 - 10) + 10).toFixed(2);
+            const maTrend = Math.random() > 0.5 ? 'BULLISH' : 'BEARISH';
+            
+            return { rsi, cci, adx, maTrend };
+        }
+
+        function analyzeMarket(data) {
+            let buyScore = 0;
+            let sellScore = 0;
+
+            // Basic Bot Trading Logic
+            // 1. RSI Logic
+            if (data.rsi < 30) buyScore++;
+            if (data.rsi > 70) sellScore++;
+
+            // 2. CCI Logic
+            if (data.cci < -100) buyScore++;
+            if (data.cci > 100) sellScore++;
+
+            // 3. MA Trend Alignment
+            if (data.maTrend === 'BULLISH') buyScore++;
+            if (data.maTrend === 'BEARISH') sellScore++;
+
+            // 4. ADX Strength (Is there a strong trend?)
+            const isTrending = data.adx > 25;
+
+            // Final Prediction
+            if (isTrending) {
+                if (buyScore > sellScore) return "UP (CALL)";
+                if (sellScore > buyScore) return "DOWN (PUT)";
+            }
+            
+            return "NEUTRAL (WAIT)";
+        }
+
+        function updateBot() {
+            // 1. Get data
+            const data = generateMockIndicators();
+
+            // 2. Update UI with indicator values
+            document.getElementById('val-rsi').innerText = data.rsi;
+            document.getElementById('val-cci').innerText = data.cci;
+            document.getElementById('val-adx').innerText = data.adx;
+            document.getElementById('val-ma').innerText = data.maTrend;
+            
+            // Color coding indicators
+            document.getElementById('val-rsi').style.color = data.rsi < 30 ? '#26a69a' : (data.rsi > 70 ? '#ef5350' : '#d1d4dc');
+            document.getElementById('val-cci').style.color = data.cci < -100 ? '#26a69a' : (data.cci > 100 ? '#ef5350' : '#d1d4dc');
+
+            // 3. Get Prediction
+            const prediction = analyzeMarket(data);
+            const signalDiv = document.getElementById('signal');
+            
+            signalDiv.innerText = prediction;
+            
+            // 4. Update Prediction Colors
+            signalDiv.className = ''; // Reset classes
+            if (prediction === "UP (CALL)") {
+                signalDiv.classList.add('signal-up');
+            } else if (prediction === "DOWN (PUT)") {
+                signalDiv.classList.add('signal-down');
+            }
+        }
+
+        // Timer Logic
+        let timeLeft = 60;
+        setInterval(() => {
+            timeLeft--;
+            document.getElementById('countdown').innerText = timeLeft;
+            
+            if (timeLeft <= 0) {
+                updateBot();
+                timeLeft = 60; // Reset for the next 1-minute candle
+            }
+        }, 1000);
+
+        // Run once on load
+        updateBot();
+
+    </script>
+</body>
+</html>
